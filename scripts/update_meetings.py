@@ -59,16 +59,27 @@ def parse(raw):
     return events
 
 
+def is_empty_calendar(raw):
+    """A well-formed feed with nothing scheduled, as between meetups."""
+    return ("BEGIN:VCALENDAR" in raw and "END:VCALENDAR" in raw
+            and "BEGIN:VEVENT" not in raw)
+
+
 def main():
     try:
-        events = parse(fetch(FEED))
+        raw = fetch(FEED)
+        events = parse(raw)
     except Exception as exc:                       # noqa: BLE001
         print(f"feed fetch/parse failed: {exc}", file=sys.stderr)
         return 1
 
+    if not events and is_empty_calendar(raw):
+        print("no meetups scheduled; leaving existing file alone")
+        return 0
+
     if not events:
         # Never blank out a good calendar because the feed hiccuped.
-        print("feed returned no events; leaving existing file alone", file=sys.stderr)
+        print("feed had no usable events; leaving existing file alone", file=sys.stderr)
         return 1
 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
